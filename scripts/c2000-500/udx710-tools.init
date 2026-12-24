@@ -9,12 +9,17 @@
 
 APP_START="/mnt/userdata/udx710-tools/start.sh"
 PID_FILE="/var/run/udx710-tools.pid"
+CLEAN_PID_FILE="/var/run/udx710-tools-clean.pid"
 
 case "$1" in
   start)
     [ -x "$APP_START" ] && "$APP_START"
     ;;
   stop)
+    if [ -f "$CLEAN_PID_FILE" ]; then
+      kill "$(cat "$CLEAN_PID_FILE")" 2>/dev/null || true
+      rm -f "$CLEAN_PID_FILE"
+    fi
     if [ -f "$PID_FILE" ]; then
       kill "$(cat "$PID_FILE")" 2>/dev/null || true
       rm -f "$PID_FILE"
