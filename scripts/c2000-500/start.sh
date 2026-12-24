@@ -9,6 +9,11 @@ if [ ! -x "$APP_DIR/server" ]; then
     exit 0
 fi
 
+# 无线驱动省电标记存在时，开机自动卸载 SDIO 无线驱动 (aic8800_fdrv)
+if [ -f "$APP_DIR/sdio_wifi_disabled" ]; then
+    rmmod aic8800_fdrv 2>/dev/null || true
+fi
+
 # 定时清理 /var/volatile (tmpfs) 超大普通日志文件，避免长期运行写满内存
 start_volatile_cleaner() {
     if [ -f "$CLEAN_PID_FILE" ] && kill -0 "$(cat "$CLEAN_PID_FILE")" 2>/dev/null; then

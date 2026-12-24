@@ -27,6 +27,69 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+
+#define SDIO_WIFI_FLAG_FILE "/mnt/userdata/udx710-tools/sdio_wifi_disabled"
+#define SDIO_WIFI_KO "/lib/modules/4.14.98/extra/aic8800_fdrv.ko"
+
+static int is_sdio_wifi_loaded(void) {
+  FILE *f = fopen("/proc/modules", "r");
+  if (!f) return 0;
+  char line[256];
+  int loaded = 0;
+  while (fgets(line, sizeof(line), f)) {
+    if (strncmp(line, "aic8800_fdrv ", 13) == 0) {
+      loaded = 1;
+      break;
+    }
+  }
+  fclose(f);
+  return loaded;
+}
+
+static void handle_sdio_wifi(struct mg_connection *c, struct mg_http_message *hm) {
+  if (hm->method.len == 3 && memcmp(hm->method.buf, "GET", 3) == 0) {
+    int disabled = (access(SDIO_WIFI_FLAG_FILE, F_OK) == 0) ? 1 : 0;
+    int loaded = is_sdio_wifi_loaded();
+    char resp[128];
+    snprintf(resp, sizeof(resp), "{\"disabled\":%s,\"loaded\":%s}",
+             disabled ? "true" : "false", loaded ? "true" : "false");
+    HTTP_OK(c, resp);
+    return;
+  }
+  if (hm->method.len == 4 && memcmp(hm->method.buf, "POST", 4) == 0) {
+    bool disabled = false;
+    if (!mg_json_get_bool(hm->body, "$.disabled", &disabled)) {
+      HTTP_ERROR(c, 400, "disabled boolean is required");
+      return;
+    }
+    if (disabled) {
+      FILE *f = fopen(SDIO_WIFI_FLAG_FILE, "w");
+      if (f) fclose(f);
+      if (is_sdio_wifi_loaded()) {
+        if (system("rmmod aic8800_fdrv >/dev/null 2>&1") != 0) {
+          HTTP_ERROR(c, 500, "卸载 aic8800_fdrv 失败");
+          return;
+        }
+      }
+    } else {
+      unlink(SDIO_WIFI_FLAG_FILE);
+      if (!is_sdio_wifi_loaded()) {
+        if (system("insmod " SDIO_WIFI_KO " >/dev/null 2>&1") != 0) {
+          HTTP_ERROR(c, 500, "加载 aic8800_fdrv 失败");
+          return;
+        }
+      }
+    }
+    int loaded = is_sdio_wifi_loaded();
+    char resp[128];
+    snprintf(resp, sizeof(resp), "{\"ok\":true,\"disabled\":%s,\"loaded\":%s}",
+             disabled ? "true" : "false", loaded ? "true" : "false");
+    HTTP_OK(c, resp);
+    return;
+  }
+  HTTP_ERROR(c, 405, "Method not allowed");
+}
 
 /* 嵌入式文件系统声明 (packed_fs.c) */
 extern int serve_packed_file(struct mg_connection *c,
@@ -366,6 +429,10 @@ static void http_handler(struct mg_connection *c, int ev, void *ev_data) {
       handle_ipv6_proxy_send_logs(c, hm);
     }
     /* 手机壳模式 API 已按 C2000-500 版型裁剪禁用 */
+    /* SDIO 无线驱动省电开关 API (C2000-500) */
+    else if (mg_match(hm->uri, mg_str("/api/sdio-wifi"), NULL)) {
+      handle_sdio_wifi(c, hm);
+    }
     /* 密保 API */
     else if (mg_match(hm->uri, mg_str("/api/security/status"), NULL)) {
       handle_security_status(c, hm);

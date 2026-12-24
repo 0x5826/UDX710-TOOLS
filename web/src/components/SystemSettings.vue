@@ -21,6 +21,8 @@ const selectedDays = ref([])
 const savingReboot = ref(false)
 const currentTime = ref('')
 const syncingTime = ref(false)
+const sdioWifiDisabled = ref(false)
+const sdioWifiLoading = ref(false)
 
 // 密码修改相关
 const oldPassword = ref('')
@@ -261,9 +263,41 @@ async function saveRebootConfig() {
 // 每秒更新系统时间（从API获取）
 let timeInterval = null
 
+async function fetchSdioWifiStatus() {
+  try {
+    const res = await api.get('/api/sdio-wifi')
+    if (res.ok && res.data) {
+      sdioWifiDisabled.value = res.data.disabled === true
+    }
+  } catch (err) {
+    console.error('获取无线驱动状态失败:', err)
+  }
+}
+
+async function toggleSdioWifi(event) {
+  event.preventDefault()
+  if (sdioWifiLoading.value) return
+  const next = !sdioWifiDisabled.value
+  sdioWifiLoading.value = true
+  try {
+    const res = await api.post('/api/sdio-wifi', { disabled: next })
+    if (res.ok) {
+      sdioWifiDisabled.value = next
+      success(next ? '已卸载 SDIO 无线驱动' : '已重新加载 SDIO 无线驱动')
+    } else {
+      error(res.data?.error || '操作失败')
+    }
+  } catch (err) {
+    error('操作失败: ' + err.message)
+  } finally {
+    sdioWifiLoading.value = false
+  }
+}
+
 onMounted(() => {
   fetchRebootConfig()
   fetchSystemTime()
+  fetchSdioWifiStatus()
   timeInterval = setInterval(fetchSystemTime, 1000)
 })
 
@@ -326,6 +360,24 @@ onUnmounted(() => {
           <i class="fas fa-exclamation-triangle mr-2"></i>
           {{ t('settings.operationWarning') }}
         </p>
+      </div>
+
+      <!-- 无线驱动省电 -->
+      <div class="mt-6 flex items-center justify-between p-4 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-lg bg-cyan-500/20 flex items-center justify-center">
+            <i class="fas fa-wifi text-cyan-600 dark:text-cyan-400"></i>
+          </div>
+          <div>
+            <p class="text-slate-900 dark:text-white font-medium">无线驱动省电</p>
+            <p class="text-slate-500 dark:text-white/50 text-sm">卸载 SDIO 无线驱动以降低怠速 CPU 占用；如需开启该路无线须先关闭此开关</p>
+          </div>
+        </div>
+        <label class="relative cursor-pointer">
+          <input type="checkbox" :checked="sdioWifiDisabled" @click="toggleSdioWifi" :disabled="sdioWifiLoading" class="sr-only peer">
+          <div class="w-14 h-7 bg-slate-200 dark:bg-white/20 rounded-full peer peer-checked:bg-cyan-500 transition-colors"></div>
+          <div class="absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow transition-transform peer-checked:translate-x-7"></div>
+        </label>
       </div>
     </div>
 
