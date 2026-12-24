@@ -365,10 +365,7 @@ static void http_handler(struct mg_connection *c, int ev, void *ev_data) {
     } else if (mg_match(hm->uri, mg_str("/api/ipv6-proxy/send-logs"), NULL)) {
       handle_ipv6_proxy_send_logs(c, hm);
     }
-    /* 手机壳模式 API */
-    else if (mg_match(hm->uri, mg_str("/api/phone-case"), NULL)) {
-      handle_phone_case(c, hm);
-    }
+    /* 手机壳模式 API 已按 C2000-500 版型裁剪禁用 */
     /* 密保 API */
     else if (mg_match(hm->uri, mg_str("/api/security/status"), NULL)) {
       handle_security_status(c, hm);
@@ -425,8 +422,7 @@ int http_server_start(const char *port) {
     printf("警告: Rathole模块初始化失败\n");
   }
 
-  /* 初始化手机壳模式模块 */
-  phone_case_init();
+  /* 手机壳模式已按 C2000-500 版型裁剪禁用 */
 
   /* 初始化IPv6代理模块 */
   if (ipv6_proxy_init("6677.db") != 0) {
