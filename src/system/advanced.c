@@ -211,79 +211,64 @@ static int parse_bands_array(const char *json_str, char bands[][32], int max_ban
     return count;
 }
 
-/* POST /api/lock_bands - 锁定频段 */
+/* POST /api/lock_bands - 复用 C2000-500 官方锁频接口（同步 mgdb + 重启持久化） */
 void handle_lock_bands(struct mg_connection *c, struct mg_http_message *hm) {
     HTTP_CHECK_POST(c, hm);
 
     char bands[32][32] = {{0}};
     int band_count = parse_bands_array(hm->body.buf, bands, 32);
 
-    printf("收到锁频请求，要锁定的频段数量: %d\n", band_count);
+    char lte_list[128] = {0};
+    char nr5g_list[128] = {0};
+    int lte_count = 0, nr5g_count = 0;
 
-    /* 计算位掩码 */
-    int tdd4G = 0, fdd4G = 0, fdd5G = 0, tdd5G = 0;
     for (int i = 0; i < band_count; i++) {
         const BandMapping *bm = find_band(bands[i]);
-        if (bm) {
-            printf("处理频段 %s: 模式=%s, 类型=%s, 值=%d\n", bm->name, bm->mode, bm->type, bm->value);
-            if (strcmp(bm->mode, "4G") == 0 && strcmp(bm->type, "TDD") == 0) {
-                tdd4G |= bm->value;
-            } else if (strcmp(bm->mode, "4G") == 0 && strcmp(bm->type, "FDD") == 0) {
-                fdd4G |= bm->value;
-            } else if (strcmp(bm->mode, "5G") == 0 && strcmp(bm->type, "TDD") == 0) {
-                tdd5G |= bm->value;
-            } else if (strcmp(bm->mode, "5G") == 0 && strcmp(bm->type, "FDD") == 0) {
-                fdd5G |= bm->value;
-            }
+        if (!bm) continue;
+        /* 从 label ("B41"/"N78") 提取纯频段数字 */
+        const char *num = bm->label + 1;
+        if (strcmp(bm->mode, "4G") == 0) {
+            size_t cur = strlen(lte_list);
+            snprintf(lte_list + cur, sizeof(lte_list) - cur, "%s%s", lte_count > 0 ? "," : "", num);
+            lte_count++;
+        } else if (strcmp(bm->mode, "5G") == 0) {
+            size_t cur = strlen(nr5g_list);
+            snprintf(nr5g_list + cur, sizeof(nr5g_list) - cur, "%s%s", nr5g_count > 0 ? "," : "", num);
+            nr5g_count++;
         }
     }
 
-    printf("计算结果: 4G TDD=%d, 4G FDD=%d, 5G FDD=%d, 5G TDD=%d\n", tdd4G, fdd4G, fdd5G, tdd5G);
+    const char *band4g = lte_count > 0 ? "lock" : "unlock";
+    const char *band5g = nr5g_count > 0 ? "lock" : "unlock";
+    char lock_info[256] = {0};
+    if (lte_count > 0 && nr5g_count > 0) {
+        snprintf(lock_info, sizeof(lock_info), "lte:%s;nr5g:%s", lte_list, nr5g_list);
+    } else if (lte_count > 0) {
+        snprintf(lock_info, sizeof(lock_info), "lte:%s", lte_list);
+    } else if (nr5g_count > 0) {
+        snprintf(lock_info, sizeof(lock_info), "nr5g:%s", nr5g_list);
+    }
 
-    char *result = NULL;
-    char cmd[128];
+    char body[384];
+    snprintf(body, sizeof(body),
+             "{\"mnet_band_lock_type\":\"%s,%s\",\"mnet_band_lock_info\":\"%s\"}",
+             band4g, band5g, lock_info);
 
-    /* 执行命令序列 */
-    /* 1. 关闭设备 */
-    if (execute_at("AT+SFUN=5", &result) != 0) {
-        HTTP_ERROR(c, 500, "关闭设备失败");
-        if (result) g_free(result);
+    char output[512];
+    if (run_command(output, sizeof(output),
+                    "curl", "-sS", "-m", "15", "-X", "POST",
+                    "http://127.0.0.1/action/mnet_set_band_lock_switch",
+                    "-H", "Content-Type: application/json",
+                    "-d", body, NULL) != 0) {
+        HTTP_ERROR(c, 500, "调用官方锁频接口失败");
         return;
     }
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
 
-    /* 2. 解锁5G频段 */
-    execute_at("AT+SPLBAND=2,0,0,0,0", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 3. 锁定4G频段 */
-    if (tdd4G != 0 || fdd4G != 0) {
-        snprintf(cmd, sizeof(cmd), "AT+SPLBAND=1,0,%d,0,%d,0", tdd4G, fdd4G);
-        execute_at(cmd, &result);
-        if (result) { g_free(result); result = NULL; }
-        usleep(300000);
+    if (strstr(output, "\"retcode\":0") == NULL && strstr(output, "\"retcode\": 0") == NULL) {
+        HTTP_ERROR(c, 500, "官方锁频接口返回失败");
+        return;
     }
 
-    /* 4. 锁定5G频段 */
-    if (fdd5G != 0 || tdd5G != 0) {
-        snprintf(cmd, sizeof(cmd), "AT+SPLBAND=2,%d,0,%d,0", fdd5G, tdd5G);
-        execute_at(cmd, &result);
-        if (result) { g_free(result); result = NULL; }
-        usleep(300000);
-    }
-
-    /* 5. 开启设备 */
-    execute_at("AT+SFUN=4", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 6. 激活网络 */
-    execute_at("AT+CGACT=0,1", &result);
-    if (result) g_free(result);
-
-    printf("频段锁定成功\n");
     JsonBuilder *j = json_new();
     json_obj_open(j);
     json_add_bool(j, "success", 1);
@@ -293,42 +278,26 @@ void handle_lock_bands(struct mg_connection *c, struct mg_http_message *hm) {
 }
 
 
-/* POST /api/unlock_bands - 解锁所有频段 */
+/* POST /api/unlock_bands - 复用 C2000-500 官方解锁接口（同步 mgdb + 重启持久化） */
 void handle_unlock_bands(struct mg_connection *c, struct mg_http_message *hm) {
     HTTP_CHECK_POST(c, hm);
 
-    printf("开始解锁所有频段...\n");
-    char *result = NULL;
-
-    /* 1. 关闭设备 */
-    if (execute_at("AT+SFUN=5", &result) != 0) {
-        HTTP_ERROR(c, 500, "关闭设备失败");
-        if (result) g_free(result);
+    char output[512];
+    if (run_command(output, sizeof(output),
+                    "curl", "-sS", "-m", "15", "-X", "POST",
+                    "http://127.0.0.1/action/mnet_set_band_lock_switch",
+                    "-H", "Content-Type: application/json",
+                    "-d", "{\"mnet_band_lock_type\":\"unlock,unlock\",\"mnet_band_lock_info\":\"\"}",
+                    NULL) != 0) {
+        HTTP_ERROR(c, 500, "调用官方解锁接口失败");
         return;
     }
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
 
-    /* 2. 解锁4G频段 */
-    execute_at("AT+SPLBAND=1,0,0,0,0,0", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
+    if (strstr(output, "\"retcode\":0") == NULL && strstr(output, "\"retcode\": 0") == NULL) {
+        HTTP_ERROR(c, 500, "官方解锁接口返回失败");
+        return;
+    }
 
-    /* 3. 解锁5G频段 */
-    execute_at("AT+SPLBAND=2,0,0,0,0", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 4. 开启设备 */
-    execute_at("AT+SFUN=4", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 5. 激活网络 */
-    execute_at("AT+CGACT=0,1", &result);
-    if (result) g_free(result);
-
-    printf("频段解锁成功\n");
     JsonBuilder *j = json_new();
     json_obj_open(j);
     json_add_bool(j, "success", 1);
