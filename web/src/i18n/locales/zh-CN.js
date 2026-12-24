@@ -77,7 +77,7 @@
 
   // 顶部状态栏
   header: {
-    title: '5G-MIFI',
+    title: 'C2000-5G',
     subtitle: '管理中心',
     realtimeMonitor: '实时监控设备状态',
     openSource: '开源项目'

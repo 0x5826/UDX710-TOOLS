@@ -77,7 +77,7 @@ export default {
 
   // Header
   header: {
-    title: '5G-MIFI',
+    title: 'C2000-5G',
     subtitle: 'Dashboard',
     realtimeMonitor: 'Real-time device monitoring',
     openSource: 'Open Source'
