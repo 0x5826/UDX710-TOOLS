@@ -177,7 +177,7 @@ void handle_switch(struct mg_connection *c, struct mg_http_message *hm) {
   }
 
   if (!is_valid_slot(slot)) {
-    HTTP_ERROR(c, 400, "Invalid slot value. Must be 'slot1' or 'slot2'");
+    HTTP_ERROR(c, 400, "Invalid slot value. Must be 'slot1', 'slot2' or 'slot3'");
     return;
   }
 

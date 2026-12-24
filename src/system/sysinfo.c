@@ -187,10 +187,17 @@ int get_system_info(SystemInfo *info) {
     /* 序列号 */
     get_serial(info->serial, sizeof(info->serial));
 
-    /* SIM 卡槽 */
+    /* SIM 卡槽 (C2000-500 优先读取官方 mgdb_tool 的 mnet_sim_slot: 1/2/3) */
     char ril_path[32];
     if (get_current_slot(info->sim_slot, ril_path) == 0) {
         strncpy(info->network_mode, ril_path, sizeof(info->network_mode) - 1);
+    }
+    char mgdb_slot[32];
+    if (run_command(mgdb_slot, sizeof(mgdb_slot), "mgdb_tool", "-s", "get", "mnet_sim_slot", NULL) == 0) {
+        int slot_num = 0;
+        if (sscanf(mgdb_slot, "%d", &slot_num) == 1 && slot_num >= 1 && slot_num <= 3) {
+            snprintf(info->sim_slot, sizeof(info->sim_slot), "slot%d", slot_num);
+        }
     }
 
     /* 信号强度 */

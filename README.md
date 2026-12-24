@@ -1,5 +1,7 @@
 # 5G MiFi Dashboard(UDX710)
 
+> **C2000-500 Fork Notice:** This `c2000-500` branch is adapted for Kunpeng C2000-500 (`SRB877-CB`). See [README_C2000-500.md](README_C2000-500.md) for details.
+
 [🇨🇳 中文文档](README_CN.md)
 
 A web-based management interface for 5G MiFi devices running on embedded Linux systems (aarch64).
