@@ -317,7 +317,7 @@ async function handleClearCache() {
     </div>
 
     <!-- 顶部状态卡片 - 带动画，移动端优化 -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
       <div class="group relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-50/90 to-cyan-50/70 dark:from-blue-500/20 dark:to-cyan-500/20 border border-slate-200/60 dark:border-white/10 p-3 sm:p-4 md:p-5 shadow-lg shadow-blue-100/40 dark:shadow-black/10 hover:shadow-xl hover:shadow-blue-200/50 dark:hover:shadow-black/20 hover:-translate-y-1 transition-all duration-300">
         <div class="absolute -top-4 -right-4 w-16 h-16 bg-blue-500/20 rounded-full blur-xl group-hover:scale-150 transition-transform"></div>
         <div class="relative flex items-center space-x-2 sm:space-x-3 md:space-x-4">
@@ -365,7 +365,20 @@ async function handleClearCache() {
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-slate-600 dark:text-white/50 text-xs">{{ t('monitor.temperature') }}</p>
-            <p class="text-slate-800 dark:text-white font-bold text-sm sm:text-base">{{ systemInfo?.thermal_temp || '...' }}</p>
+            <p class="text-slate-800 dark:text-white font-bold text-sm sm:text-base">{{ cpuTemp }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="group relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br from-cyan-50/90 to-sky-50/70 dark:from-cyan-500/20 dark:to-sky-500/20 border border-slate-200/60 dark:border-white/10 p-3 sm:p-4 md:p-5 shadow-lg shadow-cyan-100/40 dark:shadow-black/10 hover:shadow-xl hover:shadow-cyan-200/50 dark:hover:shadow-black/20 hover:-translate-y-1 transition-all duration-300">
+        <div class="absolute -top-4 -right-4 w-16 h-16 bg-cyan-500/20 rounded-full blur-xl group-hover:scale-150 transition-transform"></div>
+        <div class="relative flex items-center space-x-2 sm:space-x-3 md:space-x-4">
+          <div class="w-10 h-10 sm:w-11 sm:h-11 md:w-12 md:h-12 rounded-lg sm:rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center shadow-lg shadow-cyan-500/30 flex-shrink-0">
+            <i class="fas fa-diagram-project text-white text-sm sm:text-base"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-slate-600 dark:text-white/50 text-xs">连接数</p>
+            <p class="text-slate-800 dark:text-white font-bold text-sm sm:text-base truncate">{{ systemInfo?.conntrack_count ?? '-' }} <span class="text-slate-400 dark:text-white/40 font-normal text-xs">/ {{ systemInfo?.conntrack_max || '-' }}</span></p>
           </div>
         </div>
       </div>
@@ -434,10 +447,7 @@ async function handleClearCache() {
                 </div>
                 <span class="text-slate-900 dark:text-white font-medium">{{ t('monitor.cpuUsage') }}</span>
               </div>
-              <div class="flex items-center space-x-3">
-                <span class="text-slate-500 dark:text-white/60 text-sm font-medium">{{ cpuTemp }}</span>
-                <span class="text-orange-600 dark:text-orange-400 font-bold text-xl">{{ cpuPercent }}%</span>
-              </div>
+              <span class="text-orange-600 dark:text-orange-400 font-bold text-xl">{{ cpuPercent }}%</span>
             </div>
             <div class="relative h-3 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
               <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 rounded-full transition-all duration-1000"

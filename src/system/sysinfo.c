@@ -206,6 +206,14 @@ int get_system_info(SystemInfo *info) {
     /* 温度 */
     info->thermal_temp = get_thermal_temp();
 
+    /* 当前连接会话数 (conntrack) */
+    if (read_file("/proc/sys/net/netfilter/nf_conntrack_count", buf, sizeof(buf)) == 0) {
+        sscanf(buf, "%lu", &info->conntrack_count);
+    }
+    if (read_file("/proc/sys/net/netfilter/nf_conntrack_max", buf, sizeof(buf)) == 0) {
+        sscanf(buf, "%lu", &info->conntrack_max);
+    }
+
     /* 电源状态 */
     if (read_file("/sys/class/power_supply/battery/status", buf, sizeof(buf)) == 0) {
         buf[strcspn(buf, "\n")] = '\0';

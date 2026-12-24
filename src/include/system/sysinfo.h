@@ -21,6 +21,8 @@ typedef struct {
     unsigned long free_ram;       /* MB */
     unsigned long cached_ram;     /* MB */
     double cpu_usage;             /* % */
+    unsigned long conntrack_count;
+    unsigned long conntrack_max;
     double uptime;                /* seconds */
     char bridge_status[32];
     char sim_slot[16];
