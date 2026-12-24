@@ -500,115 +500,108 @@ void handle_get_cells(struct mg_connection *c, struct mg_http_message *hm) {
 }
 
 
-/* POST /api/lock_cell - 锁定小区 */
+static int is_digits_only(const char *s) {
+    if (!s || !*s) return 0;
+    for (const char *p = s; *p; p++) {
+        if (*p < '0' || *p > '9') return 0;
+    }
+    return 1;
+}
+
+/* POST /api/lock_cell - 复用 C2000-500 官方锁小区接口 */
 void handle_lock_cell(struct mg_connection *c, struct mg_http_message *hm) {
     HTTP_CHECK_POST(c, hm);
 
-    char technology[32] = {0}, arfcn[32] = {0}, pci[32] = {0};
+    char technology[32] = {0}, arfcn[32] = {0}, pci[32] = {0}, band_in[16] = {0};
 
-    /* 使用mongoose JSON API解析 */
     char *tech_str = mg_json_get_str(hm->body, "$.technology");
     char *arfcn_str = mg_json_get_str(hm->body, "$.arfcn");
     char *pci_str = mg_json_get_str(hm->body, "$.pci");
-    
+    char *band_str = mg_json_get_str(hm->body, "$.band");
+
     if (tech_str) { strncpy(technology, tech_str, sizeof(technology) - 1); free(tech_str); }
     if (arfcn_str) { strncpy(arfcn, arfcn_str, sizeof(arfcn) - 1); free(arfcn_str); }
     if (pci_str) { strncpy(pci, pci_str, sizeof(pci) - 1); free(pci_str); }
+    if (band_str) { strncpy(band_in, band_str, sizeof(band_in) - 1); free(band_str); }
 
-    printf("收到锁小区请求: Technology=%s, ARFCN=%s, PCI=%s\n", technology, arfcn, pci);
-
-    /* 确定 band 参数 */
-    const char *band = "12"; /* 4G */
-    if (strstr(technology, "5G") || strstr(technology, "NR") ||
-        strstr(technology, "5g") || strstr(technology, "nr")) {
-        band = "16"; /* 5G */
+    if (!is_digits_only(arfcn) || !is_digits_only(pci)) {
+        HTTP_ERROR(c, 400, "ARFCN 和 PCI 必须为纯数字");
+        return;
     }
 
-    char *result = NULL;
-    char cmd[128];
+    int is_5g = (strstr(technology, "5G") || strstr(technology, "NR") ||
+                 strstr(technology, "5g") || strstr(technology, "nr")) ? 1 : 0;
 
-    /* 1. 关闭射频 */
-    execute_at("AT+SFUN=5", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
+    char body[256];
+    if (is_5g) {
+        const char *nr_band = arfcn_to_nr_band(atoi(arfcn));
+        if (nr_band[0] == '\0' && band_in[0] != '\0') {
+            nr_band = (band_in[0] == 'N' || band_in[0] == 'n') ? band_in + 1 : band_in;
+        }
+        if (!is_digits_only(nr_band)) {
+            HTTP_ERROR(c, 400, "无法从 ARFCN 推算有效的 5G 频段号");
+            return;
+        }
+        int b = atoi(nr_band);
+        const char *scs = (b == 41 || b == 77 || b == 78 || b == 79) ? "30" : "15";
+        snprintf(body, sizeof(body),
+                 "{\"mnet_cell_lock_rat\":\"4\",\"mnet_cell_lock_arfcn\":\"%s\","
+                 "\"mnet_cell_lock_scs\":\"%s\",\"mnet_cell_lock_pci\":\"%s\","
+                 "\"mnet_cell_lock_band\":\"%s\",\"mnet_cell_lock_type\":\"1\"}",
+                 arfcn, scs, pci, nr_band);
+    } else {
+        snprintf(body, sizeof(body),
+                 "{\"mnet_cell_lock_rat\":\"3\",\"mnet_cell_lock_arfcn\":\"%s\","
+                 "\"mnet_cell_lock_pci\":\"%s\",\"mnet_cell_lock_type\":\"1\"}",
+                 arfcn, pci);
+    }
 
-    /* 2. 解锁4G */
-    execute_at("AT+SPFORCEFRQ=12,0", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
+    char output[512];
+    if (run_command(output, sizeof(output),
+                    "curl", "-sS", "-m", "15", "-X", "POST",
+                    "http://127.0.0.1/action/mnet_set_celllock_switch",
+                    "-H", "Content-Type: application/json",
+                    "-d", body, NULL) != 0 ||
+        (strstr(output, "\"retcode\":0") == NULL && strstr(output, "\"retcode\": 0") == NULL)) {
+        HTTP_ERROR(c, 500, "官方锁小区接口返回失败");
+        return;
+    }
 
-    /* 3. 解锁5G */
-    execute_at("AT+SPFORCEFRQ=16,0", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 4. 锁定小区 */
-    snprintf(cmd, sizeof(cmd), "AT+SPFORCEFRQ=%s,2,%s,%s", band, arfcn, pci);
-    execute_at(cmd, &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 5. 打开射频 */
-    execute_at("AT+SFUN=4", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 6. 激活网络 */
-    execute_at("AT+CGACT=0,1", &result);
-    if (result) g_free(result);
-
-    printf("小区锁定成功\n");
     JsonBuilder *j = json_new();
     json_obj_open(j);
     json_add_int(j, "Code", 0);
     json_add_str(j, "Error", "");
     json_key_obj_open(j, "Data");
     json_add_bool(j, "success", 1);
-    json_add_str(j, "message", "小区锁定成功");
+    json_add_str(j, "message", "小区锁定已保存，重启设备后生效");
     json_obj_close(j);
     json_obj_close(j);
     HTTP_OK_FREE(c, json_finish(j));
 }
 
-/* POST /api/unlock_cell - 解锁小区 */
+/* POST /api/unlock_cell - 复用 C2000-500 官方解锁小区接口 */
 void handle_unlock_cell(struct mg_connection *c, struct mg_http_message *hm) {
     HTTP_CHECK_POST(c, hm);
 
-    printf("开始解锁小区...\n");
-    char *result = NULL;
+    char output[512];
+    if (run_command(output, sizeof(output),
+                    "curl", "-sS", "-m", "15", "-X", "POST",
+                    "http://127.0.0.1/action/mnet_set_celllock_switch",
+                    "-H", "Content-Type: application/json",
+                    "-d", "{\"mnet_cell_lock_rat\":\"0\",\"mnet_cell_lock_type\":\"1\"}",
+                    NULL) != 0 ||
+        (strstr(output, "\"retcode\":0") == NULL && strstr(output, "\"retcode\": 0") == NULL)) {
+        HTTP_ERROR(c, 500, "官方解锁小区接口返回失败");
+        return;
+    }
 
-    /* 1. 关闭射频 */
-    execute_at("AT+SFUN=5", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 2. 解锁4G */
-    execute_at("AT+SPFORCEFRQ=12,0", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 3. 解锁5G */
-    execute_at("AT+SPFORCEFRQ=16,0", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 4. 打开射频 */
-    execute_at("AT+SFUN=4", &result);
-    if (result) { g_free(result); result = NULL; }
-    usleep(300000);
-
-    /* 5. 激活网络 */
-    execute_at("AT+CGACT=0,1", &result);
-    if (result) g_free(result);
-
-    printf("小区解锁成功\n");
     JsonBuilder *j = json_new();
     json_obj_open(j);
     json_add_int(j, "Code", 0);
     json_add_str(j, "Error", "");
     json_key_obj_open(j, "Data");
     json_add_bool(j, "success", 1);
-    json_add_str(j, "message", "小区解锁成功");
+    json_add_str(j, "message", "小区解锁已保存，重启设备后生效");
     json_obj_close(j);
     json_obj_close(j);
     HTTP_OK_FREE(c, json_finish(j));
