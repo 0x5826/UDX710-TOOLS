@@ -24,9 +24,11 @@ static int read_file(const char *path, char *buf, size_t size) {
     return 0;
 }
 
-/* 解析 /proc/meminfo */
+/* 解析 /proc/meminfo (优先使用 MemAvailable 作为真实可用内存) */
 static void parse_meminfo(SystemInfo *info) {
     char buf[4096];
+    unsigned long mem_free = 0, mem_avail = 0;
+    int has_avail = 0;
     if (read_file("/proc/meminfo", buf, sizeof(buf)) != 0) return;
 
     char *line = strtok(buf, "\n");
@@ -34,13 +36,17 @@ static void parse_meminfo(SystemInfo *info) {
         unsigned long val;
         if (sscanf(line, "MemTotal: %lu kB", &val) == 1) {
             info->total_ram = val / 1024;
+        } else if (sscanf(line, "MemAvailable: %lu kB", &val) == 1) {
+            mem_avail = val / 1024;
+            has_avail = 1;
         } else if (sscanf(line, "MemFree: %lu kB", &val) == 1) {
-            info->free_ram = val / 1024;
+            mem_free = val / 1024;
         } else if (sscanf(line, "Cached: %lu kB", &val) == 1) {
             info->cached_ram = val / 1024;
         }
         line = strtok(NULL, "\n");
     }
+    info->free_ram = has_avail ? mem_avail : mem_free;
 }
 
 double get_uptime(void) {

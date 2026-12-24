@@ -107,23 +107,34 @@ const uptime = computed(() => {
   return str
 })
 
-// 计算内存使用率
-const memoryPercent = computed(() => {
-  const total = systemInfo.value?.total_ram || 1
-  const free = systemInfo.value?.free_ram || 0
-  return Math.round(((total - free) / total) * 100)
+// 计算内存使用率（后端 free_ram 已对齐 /proc/meminfo 的 MemAvailable）
+const availableMemory = computed(() => {
+  const total = systemInfo.value?.total_ram || 0
+  const avail = systemInfo.value?.free_ram || 0
+  return Math.min(total, avail)
 })
 
 const usedMemory = computed(() => {
   const total = systemInfo.value?.total_ram || 0
-  const free = systemInfo.value?.free_ram || 0
-  return total - free
+  return Math.max(0, total - availableMemory.value)
+})
+
+const memoryPercent = computed(() => {
+  const total = systemInfo.value?.total_ram || 1
+  return Math.round((usedMemory.value / total) * 100)
 })
 
 // 计算CPU使用率
 const cpuPercent = computed(() => {
   const cpu = systemInfo.value?.cpu_usage || 0
   return Math.round(cpu * 10) / 10
+})
+
+// 格式化CPU温度
+const cpuTemp = computed(() => {
+  const temp = systemInfo.value?.thermal_temp
+  if (temp === undefined || temp === null || temp === '' || Number.isNaN(Number(temp))) return '-'
+  return Number(temp).toFixed(1) + '°C'
 })
 
 // 格式化速率
@@ -406,7 +417,7 @@ async function handleClearCache() {
                 <div class="flex justify-between"><span class="text-slate-600 dark:text-white/60 text-xs sm:text-sm">{{ t('monitor.used') }}</span><span class="text-slate-900 dark:text-white font-bold text-xs sm:text-base">{{ usedMemory }} MB</span></div>
               </div>
               <div class="p-2 sm:p-3 bg-gradient-to-r from-slate-100 dark:from-white/5 to-transparent rounded-lg sm:rounded-xl border-l-4 border-green-500">
-                <div class="flex justify-between"><span class="text-slate-600 dark:text-white/60 text-xs sm:text-sm">{{ t('monitor.available') }}</span><span class="text-green-600 dark:text-green-400 font-bold text-xs sm:text-base">{{ systemInfo?.free_ram || 0 }} MB</span></div>
+                <div class="flex justify-between"><span class="text-slate-600 dark:text-white/60 text-xs sm:text-sm">{{ t('monitor.available') }}</span><span class="text-green-600 dark:text-green-400 font-bold text-xs sm:text-base">{{ availableMemory }} MB</span></div>
               </div>
               <div class="p-2 sm:p-3 bg-gradient-to-r from-slate-100 dark:from-white/5 to-transparent rounded-lg sm:rounded-xl border-l-4 border-yellow-500">
                 <div class="flex justify-between"><span class="text-slate-600 dark:text-white/60 text-xs sm:text-sm">{{ t('monitor.cached') }}</span><span class="text-yellow-600 dark:text-yellow-400 font-bold text-xs sm:text-base">{{ systemInfo?.cached_ram || 0 }} MB</span></div>
@@ -423,7 +434,10 @@ async function handleClearCache() {
                 </div>
                 <span class="text-slate-900 dark:text-white font-medium">{{ t('monitor.cpuUsage') }}</span>
               </div>
-              <span class="text-orange-600 dark:text-orange-400 font-bold text-xl">{{ cpuPercent }}%</span>
+              <div class="flex items-center space-x-3">
+                <span class="text-slate-500 dark:text-white/60 text-sm font-medium">{{ cpuTemp }}</span>
+                <span class="text-orange-600 dark:text-orange-400 font-bold text-xl">{{ cpuPercent }}%</span>
+              </div>
             </div>
             <div class="relative h-3 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
               <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 rounded-full transition-all duration-1000"
@@ -502,63 +516,7 @@ async function handleClearCache() {
       </div>
     </div>
 
-    <!-- 系统状态 - 卡片网格 -->
-    <div class="rounded-3xl bg-white/95 dark:bg-white/5 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 p-6 shadow-xl shadow-slate-200/40 dark:shadow-black/20 hover:shadow-2xl hover:shadow-slate-300/50 dark:hover:shadow-black/30 transition-all duration-500">
-      <div class="flex items-center space-x-3 mb-6">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-pink-500 flex items-center justify-center">
-          <i class="fas fa-heartbeat text-white"></i>
-        </div>
-        <h3 class="text-slate-800 dark:text-white font-bold">{{ t('monitor.systemStatus') }}</h3>
-      </div>
-      
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-1.5 sm:gap-2 md:gap-3">
-        <div class="group relative overflow-hidden p-2 sm:p-3 md:p-4 bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-500/10 dark:to-amber-500/10 rounded-xl sm:rounded-2xl border border-orange-200 dark:border-orange-500/20 hover:border-orange-500/50 transition-all hover:scale-105">
-          <div class="absolute -top-2 -right-2 w-12 h-12 bg-orange-500/20 rounded-full blur-xl group-hover:scale-150 transition-transform"></div>
-          <div class="relative text-center">
-            <div class="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 mx-auto mb-1.5 sm:mb-2 md:mb-3 rounded-xl sm:rounded-2xl bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/30">
-              <i class="fas fa-temperature-high text-white text-sm sm:text-base md:text-xl"></i>
-            </div>
-            <p class="text-slate-600 dark:text-white/50 text-[10px] sm:text-xs mb-0.5">{{ t('monitor.temperature') }}</p>
-            <p class="text-slate-800 dark:text-white font-bold text-base sm:text-lg md:text-xl">{{ systemInfo?.thermal_temp || '-' }}</p>
-          </div>
-        </div>
-        
-        <div class="group relative overflow-hidden p-2 sm:p-3 md:p-4 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-500/10 dark:to-emerald-500/10 rounded-xl sm:rounded-2xl border border-green-200 dark:border-green-500/20 hover:border-green-500/50 transition-all hover:scale-105">
-          <div class="absolute -top-2 -right-2 w-12 h-12 bg-green-500/20 rounded-full blur-xl group-hover:scale-150 transition-transform"></div>
-          <div class="relative text-center">
-            <div class="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 mx-auto mb-1.5 sm:mb-2 md:mb-3 rounded-xl sm:rounded-2xl bg-gradient-to-br from-green-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-green-500/30">
-              <i class="fas fa-plug text-white text-sm sm:text-base md:text-xl"></i>
-            </div>
-            <p class="text-slate-600 dark:text-white/50 text-[10px] sm:text-xs mb-0.5">{{ t('monitor.power') }}</p>
-            <p class="text-slate-800 dark:text-white font-bold text-base sm:text-lg md:text-xl">{{ systemInfo?.power_status || '-' }}</p>
-          </div>
-        </div>
-        
-        <div class="group relative overflow-hidden p-2 sm:p-3 md:p-4 bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-500/10 dark:to-cyan-500/10 rounded-xl sm:rounded-2xl border border-blue-200 dark:border-blue-500/20 hover:border-blue-500/50 transition-all hover:scale-105">
-          <div class="absolute -top-2 -right-2 w-12 h-12 bg-blue-500/20 rounded-full blur-xl group-hover:scale-150 transition-transform"></div>
-          <div class="relative text-center">
-            <div class="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 mx-auto mb-1.5 sm:mb-2 md:mb-3 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/30">
-              <i class="fas fa-heart-pulse text-white text-sm sm:text-base md:text-xl"></i>
-            </div>
-            <p class="text-slate-600 dark:text-white/50 text-[10px] sm:text-xs mb-0.5">{{ t('monitor.batteryHealth') }}</p>
-            <p class="text-slate-800 dark:text-white font-bold text-base sm:text-lg md:text-xl">{{ systemInfo?.battery_health || '-' }}</p>
-          </div>
-        </div>
-        
-        <div class="group relative overflow-hidden p-2 sm:p-3 md:p-4 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-500/10 dark:to-pink-500/10 rounded-xl sm:rounded-2xl border border-purple-200 dark:border-purple-500/20 hover:border-purple-500/50 transition-all hover:scale-105">
-          <div class="absolute -top-2 -right-2 w-12 h-12 bg-purple-500/20 rounded-full blur-xl group-hover:scale-150 transition-transform"></div>
-          <div class="relative text-center">
-            <div class="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 mx-auto mb-1.5 sm:mb-2 md:mb-3 rounded-xl sm:rounded-2xl bg-gradient-to-br from-purple-500 to-pink-400 flex items-center justify-center shadow-lg shadow-purple-500/30">
-              <i class="fas fa-battery-three-quarters text-white text-sm sm:text-base md:text-xl"></i>
-            </div>
-            <p class="text-slate-600 dark:text-white/50 text-[10px] sm:text-xs mb-0.5">{{ t('monitor.batteryCapacity') }}</p>
-            <p class="text-slate-800 dark:text-white font-bold text-base sm:text-lg md:text-xl">{{ systemInfo?.battery_capacity || '-' }}</p>
-          </div>
-        </div>
-      </div>
-    </div>
 
- 
    <!-- 系统详情 -->
     <div class="rounded-3xl bg-white dark:bg-white/5 backdrop-blur-xl border border-slate-200 dark:border-white/10 p-6">
       <div class="flex items-center space-x-3 mb-6">

@@ -212,14 +212,7 @@ static void http_handler(struct mg_connection *c, int ev, void *ev_data) {
     } else if (mg_match(hm->uri, mg_str("/api/claen/cron"), NULL)) {
       handle_clear_cron(c, hm);
     }
-    /* 充电控制 API */
-    else if (mg_match(hm->uri, mg_str("/api/charge/config"), NULL)) {
-      handle_charge_config(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/charge/on"), NULL)) {
-      handle_charge_on(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/charge/off"), NULL)) {
-      handle_charge_off(c, hm);
-    }
+    /* 充电控制 API 已按 C2000-500 版型裁剪禁用 */
     /* 短信 API */
     else if (mg_match(hm->uri, mg_str("/api/sms"), NULL)) {
       handle_sms_list(c, hm);
@@ -254,30 +247,7 @@ static void http_handler(struct mg_connection *c, int ev, void *ev_data) {
     } else if (mg_match(hm->uri, mg_str("/api/sms/*"), NULL)) {
       handle_sms_delete(c, hm);
     }
-    /* OTA更新 API */
-    else if (mg_match(hm->uri, mg_str("/api/update/version"), NULL)) {
-      handle_update_version(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/update/upload"), NULL)) {
-      handle_update_upload(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/update/download"), NULL)) {
-      handle_update_download(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/update/extract"), NULL)) {
-      handle_update_extract(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/update/install"), NULL)) {
-      handle_update_install(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/update/check"), NULL)) {
-      handle_update_check(c, hm);
-    }
-    /* USB模式切换 API */
-    else if (mg_match(hm->uri, mg_str("/api/usb/mode"), NULL)) {
-      if (hm->method.len == 3 && memcmp(hm->method.buf, "GET", 3) == 0) {
-        handle_usb_mode_get(c, hm);
-      } else {
-        handle_usb_mode_set(c, hm);
-      }
-    } else if (mg_match(hm->uri, mg_str("/api/usb-advance"), NULL)) {
-      handle_usb_advance(c, hm);
-    }
+    /* OTA更新与 USB 模式切换 API 已按 C2000-500 版型裁剪禁用 */
     /* 数据连接和漫游 API */
     else if (mg_match(hm->uri, mg_str("/api/data"), NULL)) {
       handle_data_status(c, hm);
@@ -327,45 +297,8 @@ static void http_handler(struct mg_connection *c, int ev, void *ev_data) {
     /* 插件管理 API */
     else if (mg_match(hm->uri, mg_str("/api/shell"), NULL)) {
       handle_shell_execute(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/plugins/all"), NULL)) {
-      handle_plugin_delete_all(c, hm);
-    } else if (mg_match(hm->uri, mg_str("/api/plugins"), NULL)) {
-      if (hm->method.len == 3 && memcmp(hm->method.buf, "GET", 3) == 0) {
-        handle_plugin_list(c, hm);
-      } else {
-        handle_plugin_upload(c, hm);
-      }
-    } else if (mg_match(hm->uri, mg_str("/api/plugins/*"), NULL)) {
-      handle_plugin_delete(c, hm);
     }
-    /* 脚本管理 API */
-    else if (mg_match(hm->uri, mg_str("/api/scripts"), NULL)) {
-      if (hm->method.len == 3 && memcmp(hm->method.buf, "GET", 3) == 0) {
-        handle_script_list(c, hm);
-      } else {
-        handle_script_upload(c, hm);
-      }
-    } else if (mg_match(hm->uri, mg_str("/api/scripts/*"), NULL)) {
-      if (hm->method.len == 3 && memcmp(hm->method.buf, "PUT", 3) == 0) {
-        handle_script_update(c, hm);
-      } else {
-        handle_script_delete(c, hm);
-      }
-    }
-    /* 插件存储 API */
-    else if (mg_match(hm->uri, mg_str("/api/plugins/storage/*"), NULL)) {
-      if (hm->method.len == 3 && memcmp(hm->method.buf, "GET", 3) == 0) {
-        handle_plugin_storage_get(c, hm);
-      } else if (hm->method.len == 4 &&
-                 memcmp(hm->method.buf, "POST", 4) == 0) {
-        handle_plugin_storage_set(c, hm);
-      } else if (hm->method.len == 6 &&
-                 memcmp(hm->method.buf, "DELETE", 6) == 0) {
-        handle_plugin_storage_delete(c, hm);
-      } else {
-        HTTP_ERROR(c, 405, "Method not allowed");
-      }
-    }
+    /* 插件商城、脚本管理与插件存储 API 已按 C2000-500 版型裁剪禁用 */
     /* Rathole 内网穿透 API */
     else if (mg_match(hm->uri, mg_str("/api/rathole/config"), NULL)) {
       if (hm->method.len == 3 && memcmp(hm->method.buf, "GET", 3) == 0) {

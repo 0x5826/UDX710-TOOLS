@@ -6,20 +6,14 @@ import NetworkManager from './components/NetworkManager.vue'
 import AdvancedNetwork from './components/AdvancedNetwork.vue'
 import SmsManager from './components/SmsManager.vue'
 import TrafficStats from './components/TrafficStats.vue'
-import BatteryManager from './components/BatteryManager.vue'
 import SystemSettings from './components/SystemSettings.vue'
-import SystemUpdate from './components/SystemUpdate.vue'
 import ATDebug from './components/ATDebug.vue'
-import WebTerminal from './components/WebTerminal.vue'
-import UsbMode from './components/UsbMode.vue'
 import ApnConfig from './components/ApnConfig.vue'
-import PluginStore from './components/PluginStore.vue'
 import NetworkInterface from './components/NetworkInterface.vue'
 import RatholeManager from './components/RatholeManager.vue'
 import IPv6Proxy from './components/IPv6Proxy.vue'
 import GlobalToast from './components/GlobalToast.vue'
 import GlobalConfirm from './components/GlobalConfirm.vue'
-import UpdateNotification from './components/UpdateNotification.vue'
 import SecuritySetup from './components/SecuritySetup.vue'
 import ForgotPasswordModal from './components/ForgotPasswordModal.vue'
 import { isLoggedIn, authGetStatus, clearAuthToken, authLogin, getSecurityStatus } from './composables/useApi'
@@ -177,11 +171,6 @@ function handlePasswordResetSuccess() {
   loginPassword.value = 'admin'
 }
 
-// 跳转到更新页面
-function handleGoUpdate() {
-  activeMenu.value = 'update'
-}
-
 // 监听401事件
 function handleAuthRequired() {
   isAuthenticated.value = false
@@ -288,14 +277,9 @@ const menuItems = [
   { id: 'advanced', labelKey: 'menu.advanced', icon: 'fa-tower-cell', color: 'from-cyan-500 to-blue-500' },
   { id: 'sms', labelKey: 'menu.sms', icon: 'fa-envelope', color: 'from-emerald-500 to-teal-400' },
   { id: 'traffic', labelKey: 'menu.traffic', icon: 'fa-chart-area', color: 'from-green-500 to-emerald-400' },
-  { id: 'battery', labelKey: 'menu.battery', icon: 'fa-battery-half', color: 'from-yellow-500 to-amber-400' },
   { id: 'rathole', labelKey: 'menu.rathole', icon: 'fa-shield-alt', color: 'from-indigo-500 to-violet-400' },
   { id: 'ipv6proxy', labelKey: 'menu.ipv6proxy', icon: 'fa-network-wired', color: 'from-cyan-500 to-blue-400' },
-  { id: 'update', labelKey: 'menu.update', icon: 'fa-cloud-download-alt', color: 'from-violet-500 to-purple-400' },
   { id: 'at', labelKey: 'menu.at', icon: 'fa-terminal', color: 'from-cyan-500 to-teal-400' },
-  { id: 'terminal', labelKey: 'menu.terminal', icon: 'fa-desktop', color: 'from-slate-500 to-gray-400' },
-  { id: 'usb', labelKey: 'menu.usb', icon: ['fab', 'usb'], color: 'from-purple-500 to-pink-400' },
-  { id: 'plugins', labelKey: 'menu.plugins', icon: 'fa-puzzle-piece', color: 'from-violet-500 to-purple-400' },
   { id: 'settings', labelKey: 'menu.settings', icon: 'fa-sliders-h', color: 'from-orange-500 to-amber-400' }
 ]
 
@@ -684,24 +668,17 @@ onUnmounted(() => {
           <AdvancedNetwork v-else-if="activeMenu === 'advanced'" key="advanced" />
           <SmsManager v-else-if="activeMenu === 'sms'" key="sms" />
           <TrafficStats v-else-if="activeMenu === 'traffic'" key="traffic" />
-          <BatteryManager v-else-if="activeMenu === 'battery'" key="battery" />
           <RatholeManager v-else-if="activeMenu === 'rathole'" key="rathole" />
           <IPv6Proxy v-else-if="activeMenu === 'ipv6proxy'" key="ipv6proxy" />
-          <SystemUpdate v-else-if="activeMenu === 'update'" key="update" />
           <ATDebug v-else-if="activeMenu === 'at'" key="at" />
-          <WebTerminal v-else-if="activeMenu === 'terminal'" key="terminal" />
-          <UsbMode v-else-if="activeMenu === 'usb'" key="usb" />
           <ApnConfig v-else-if="activeMenu === 'apn'" key="apn" />
           <NetworkInterface v-else-if="activeMenu === 'netif'" key="netif" />
-          <PluginStore v-else-if="activeMenu === 'plugins'" key="plugins" />
           <SystemSettings v-else-if="activeMenu === 'settings'" key="settings" />
         </Transition>
       </div>
     </main>
     <GlobalToast />
     <GlobalConfirm />
-    <!-- 更新通知弹窗 -->
-    <UpdateNotification v-if="isAuthenticated" @go-update="handleGoUpdate" />
   </div>
 </template>
 
