@@ -509,7 +509,7 @@ export default {
     tip1: 'Traffic limit can set monthly cap, auto disconnect when reached',
     tip2: 'Due to system delay, there may be MB~hundreds MB error during high-speed download',
     tip3: 'Recommend reserving 10%~20% margin to avoid overuse',
-    tip4: 'After clearing, data needs about 5 minutes to refresh'
+    tip4: 'Clearing statistics resets the current SIM slot counters immediately'
   },
 
   // Battery

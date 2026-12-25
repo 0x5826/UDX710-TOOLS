@@ -13,9 +13,6 @@ const { confirm } = useConfirm()
 const uploadBytes = ref(0)
 const downloadBytes = ref(0)
 const totalBytes = ref(0)
-const cumUploadBytes = ref(0)
-const cumDownloadBytes = ref(0)
-const cumTotalBytes = ref(0)
 
 // 配置
 const limitEnabled = ref(false)
@@ -58,13 +55,10 @@ const usagePercent = computed(() => {
 async function fetchTrafficData() {
   try {
     const data = await getTrafficTotal()
-    // 解析流量数据
-    uploadBytes.value = parseTrafficValue(data.tx)
-    downloadBytes.value = parseTrafficValue(data.rx)
-    totalBytes.value = parseTrafficValue(data.total)
-    cumUploadBytes.value = parseTrafficValue(data.cum_tx)
-    cumDownloadBytes.value = parseTrafficValue(data.cum_rx)
-    cumTotalBytes.value = parseTrafficValue(data.cum_total)
+    // 优先使用原厂精确字节数，回退解析格式化字符串
+    uploadBytes.value = typeof data.tx_bytes === 'number' ? data.tx_bytes : parseTrafficValue(data.tx)
+    downloadBytes.value = typeof data.rx_bytes === 'number' ? data.rx_bytes : parseTrafficValue(data.rx)
+    totalBytes.value = typeof data.total_bytes === 'number' ? data.total_bytes : parseTrafficValue(data.total)
   } catch (error) {
     console.error('获取流量数据失败:', error)
   }
@@ -101,7 +95,7 @@ async function saveConfig() {
   try {
     await setTrafficLimit(limitEnabled.value, parseFloat(limitValue.value) || 0, resetEnabled.value, resetDay.value)
     success(t('traffic.saveSuccess'))
-    await fetchTrafficData() // Refresh data as offsets might have changed
+    await Promise.all([fetchTrafficData(), fetchConfig()])
   } catch (err) {
     error(t('traffic.saveFailed') + ': ' + err.message)
   } finally {
@@ -198,25 +192,6 @@ onUnmounted(() => {
           <div class="flex items-center text-green-600 dark:text-green-400 text-sm">
             <i class="fas fa-clock mr-1"></i>
             <span>{{ resetEnabled ? t('traffic.monthlyTotal') : t('traffic.allTime') }}</span>
-          </div>
-        </div>
-      </div>
-      <!-- 累计总流量 (仅开启每月清零时显示) -->
-      <div v-if="resetEnabled" class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-500/20 dark:to-purple-500/20 border border-slate-200/60 dark:border-white/10 p-6 shadow-lg shadow-indigo-200/50 dark:shadow-black/20 hover:shadow-xl hover:shadow-indigo-300/60 dark:hover:shadow-black/30 transition-all duration-300">
-        <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
-        <div class="relative">
-          <div class="flex items-center space-x-3 mb-4">
-            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-400 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-              <i class="fas fa-layer-group text-white text-lg"></i>
-            </div>
-            <div>
-              <p class="text-slate-500 dark:text-white/50 text-sm">{{ t('traffic.cumTotalTraffic') }}</p>
-              <p class="text-slate-900 dark:text-white font-bold text-2xl">{{ formatBytes(cumTotalBytes) }}</p>
-            </div>
-          </div>
-          <div class="flex items-center text-purple-600 dark:text-purple-400 text-sm">
-            <i class="fas fa-history mr-1"></i>
-            <span>{{ t('traffic.allTime') }}</span>
           </div>
         </div>
       </div>
